@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.7
+
+### Changed
+
+- panel width `88vw → 80vw`: the panel covered too much of the canvas on both sides; height stays `94vh` and it is still bottom-aligned
+- default **Grid columns** 6 → 5, so the narrower panel keeps a comfortable thumbnail width (~236px at 1920×1080)
+- version 1.0.7
+
 ## 1.0.6
 
 ### Changed

@@ -565,7 +565,7 @@ function ensureStyles() {
   const style = document.createElement("style");
   style.textContent = `
     .tm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:flex-end;justify-content:center;font-family:inherit}
-    .tm-dialog{width:88vw;height:94vh;background:var(--comfy-menu-bg, #1f1f1f);color:var(--input-text, #f2f2f2);border:1px solid var(--border-color, #444);border-radius:16px 16px 0 0;display:flex;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.45);position:relative}
+    .tm-dialog{width:80vw;height:94vh;background:var(--comfy-menu-bg, #1f1f1f);color:var(--input-text, #f2f2f2);border:1px solid var(--border-color, #444);border-radius:16px 16px 0 0;display:flex;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.45);position:relative}
     .tm-dialog.tm-dragover{border-color:#4a9eff;box-shadow:0 0 0 2px rgba(74,158,255,.55),0 24px 80px rgba(0,0,0,.45)}
     .tm-sidebar{width:280px;border-right:1px solid var(--border-color, #444);display:flex;flex-direction:column;background:rgba(255,255,255,.02)}
     .tm-main{flex:1;display:flex;flex-direction:column;min-width:0}
@@ -815,7 +815,7 @@ function onDialogKeydown(event) {
   const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
   if (typing) return;
 
-  const columns = Math.max(1, Number(getSettingValue(SETTINGS.columns, 6)) || 6);
+  const columns = Math.max(1, Number(getSettingValue(SETTINGS.columns, 5)) || 5);
   if (event.ctrlKey && (event.key === "a" || event.key === "A")) { event.preventDefault?.(); selectAllVisible(); return; }
   if (event.key === "Enter") {
     event.preventDefault?.();
@@ -1942,7 +1942,7 @@ function renderGrid() {
   const showThumbs = getSettingValue(SETTINGS.thumbs, true);
   const showNames = getSettingValue(SETTINGS.names, true);
   const thumbSize = getSettingValue(SETTINGS.size, 120);
-  const columns = getSettingValue(SETTINGS.columns, 6);
+  const columns = getSettingValue(SETTINGS.columns, 5);
   const canDelete = getSettingValue(SETTINGS.deleteEnabled, true);
   const fitMode = getSettingValue(SETTINGS.fit, "contain");
   const previewHeight = getSettingValue(SETTINGS.previewHeight, 160);
@@ -2806,7 +2806,7 @@ app.registerExtension({
     { id: SETTINGS.names, name: "Show file names", type: "boolean", defaultValue: true },
     { id: SETTINGS.size, name: "Thumbnail size", type: "slider", defaultValue: 120, attrs: { min: 72, max: 320, step: 8 } },
     { id: SETTINGS.previewHeight, name: "Preview height", type: "slider", defaultValue: 160, attrs: { min: 96, max: 360, step: 8 } },
-    { id: SETTINGS.columns, name: "Grid columns", type: "slider", defaultValue: 6, attrs: { min: 2, max: 10, step: 1 } },
+    { id: SETTINGS.columns, name: "Grid columns", type: "slider", defaultValue: 5, attrs: { min: 2, max: 10, step: 1 } },
     { id: SETTINGS.fit, name: "Preview fit", type: "combo", options: ["contain", "cover"], defaultValue: "contain" },
     { id: SETTINGS.autoResizeNode, name: "Auto resize node to media", type: "boolean", defaultValue: false },
     { id: SETTINGS.autoRefreshFolder, name: "Auto refresh folder", type: "boolean", defaultValue: true },
