@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.4
+
+### Added
+
+- **append to a running batch**: the toolbar dropdown (`＋ Append checked…`) and a card's right-click menu (*Append to batch queue* / *custom count*) push the checked images — or a single image — to the tail of the running queue. Every appended image carries its own run count (1–99), the progress denominator grows with the queue, and the status line shows `queue N / M runs`
+- appending while nothing is running starts a new batch with that run count
+- duplicates are allowed: the same image can be queued more than once
+- the run-count box stays editable during a batch; it then sets the count for the **next appended** batch only and leaves the running one untouched
+
+### Changed
+
+- the batch queue is now a growing list of `{ item, repeat }` entries instead of a fixed array with one shared repeat count
+- version 1.0.4
+
 ## 1.0.3
 
 ### Removed

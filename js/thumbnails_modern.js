@@ -88,6 +88,17 @@ const I18N = {
     batchTip: "按顺序逐张填入节点并排队：前一张跑完才提交下一张；未勾选时批跑当前视图的全部图片",
     repeatTip: "每张图连续跑几次（1–99）；工作流内部自带的 batch_size 照常生效，所以总数 = 选图 × 次数 × 内部 batch",
     batchRepeatDetail: (r, repeat) => `（第 ${r}/${repeat} 次）`,
+    batchAddTip: "批跑运行中：把当前勾选的图片追加到队尾，并可单独指定这一批的次数",
+    batchAddSelectLabel: "＋ 追加选中…",
+    batchAddOption: (n) => `追加选中 ×${n}`,
+    batchAddCustom: "自定义次数…",
+    batchAddPrompt: (n) => `这一批每张跑几次？（1–99，默认 ${n}）`,
+    batchAppended: (n, queued, total) => `已追加 ${n} 张（队列 ${queued} 张 / 共 ${total} 次）`,
+    batchAddEmpty: "当前视图没有勾选可追加的图片。",
+    batchQueueInfo: (queued, total) => `队列 ${queued} 张 / ${total} 次`,
+    menuBatchAdd: (n) => `加入批跑队列（×${n}）`,
+    menuBatchAddCustom: "加入批跑队列（自定义次数）…",
+    repeatTipRunning: "批跑运行中：这里改的是「追加那一批」的次数，不影响正在跑的",
     stopTip: "停止：当前这张跑完就不再提交下一张",
     multi: "多选",
     multiTip: "切换多选模式（勾选多张后按「删除」）",
@@ -186,6 +197,17 @@ const I18N = {
     batchTip: "Fill the node and queue one image at a time: the next one is submitted only after the previous job finished; with nothing checked it runs everything currently shown",
     repeatTip: "How many times each image runs (1–99); the workflow's own batch size still applies, so the total is images × runs × internal batch",
     batchRepeatDetail: (r, repeat) => ` (run ${r}/${repeat})`,
+    batchAddTip: "While a batch is running: append the checked images to the tail of the queue, with their own run count",
+    batchAddSelectLabel: "＋ Append checked…",
+    batchAddOption: (n) => `Append checked ×${n}`,
+    batchAddCustom: "Custom count…",
+    batchAddPrompt: (n) => `How many times should each image in this batch run? (1–99, default ${n})`,
+    batchAppended: (n, queued, total) => `Appended ${n} image(s) — queue ${queued} / ${total} runs`,
+    batchAddEmpty: "Nothing checked in the current view to append.",
+    batchQueueInfo: (queued, total) => `queue ${queued} / ${total} runs`,
+    menuBatchAdd: (n) => `Append to batch queue (×${n})`,
+    menuBatchAddCustom: "Append to batch queue (custom count)…",
+    repeatTipRunning: "Batch running: this sets the run count for the appended batch only",
     stopTip: "Stop: the current image finishes, no further one is submitted",
     multi: "Multi",
     multiTip: "Toggle multi-select mode (check several files, then press Delete)",
@@ -571,7 +593,8 @@ function ensureStyles() {
     .tm-repeat-input{width:46px;box-sizing:border-box;text-align:center;border:1px solid var(--border-color, #555);background:var(--comfy-input-bg, #2c2c2c);color:inherit;border-radius:8px;padding:5px 4px;appearance:textfield;-moz-appearance:textfield}
     /* 前后已有 − / + 按钮：隐去数字框自带的上下箭头，避免功能重复 */
     .tm-repeat-input::-webkit-outer-spin-button,.tm-repeat-input::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
-    .tm-folder.tm-selected{background:rgba(74,158,255,.16);box-shadow:inset 0 0 0 1px rgba(74,158,255,.55)}
+    .tm-batch-add{max-width:190px;padding:4px 8px;font-size:12px}
+.tm-folder.tm-selected{background:rgba(74,158,255,.16);box-shadow:inset 0 0 0 1px rgba(74,158,255,.55)}
     .tm-folder.tm-drop-target{background:rgba(74,158,255,.28);outline:1px solid #4a9eff;outline-offset:-1px}
     .tm-btn.active{border-color:#4a9eff;background:rgba(74,158,255,.18)}
     .tm-menu{position:fixed;z-index:10020;min-width:200px;background:var(--comfy-menu-bg, #1f1f1f);border:1px solid var(--border-color, #555);border-radius:10px;padding:4px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:2px}
@@ -645,6 +668,7 @@ function ensureDialog() {
             <input class="tm-repeat-input" type="number" min="1" max="99" step="1" value="1" />
             <button class="tm-btn tm-repeat-inc" type="button">+</button>
           </span>
+          <select class="tm-btn tm-batch-add" title="${t("batchAddTip")}" hidden></select>
           <button class="tm-btn tm-multi" title="${t("multiTip")}">${t("multi")}</button>
           <button class="tm-btn tm-upload" title="${t("uploadTip")}">${t("upload")}</button>
           <button class="tm-btn tm-cut" title="${t("cutTip")}">${t("cut")}</button>
@@ -688,6 +712,25 @@ function ensureDialog() {
   overlay.querySelector(".tm-zoom-nav.next").addEventListener("click", () => stepZoom(1));
   overlay.querySelector(".tm-zoom-close").addEventListener("click", closeZoom);
   overlay.querySelector(".tm-batch").addEventListener("click", () => { startBatchRun(); });
+  // 批跑运行中出现：把勾选的图片追加到队尾，次数独立于正在跑的那批
+  const batchAddSelect = overlay.querySelector(".tm-batch-add");
+  if (batchAddSelect) {
+    refreshBatchAddOptions(batchAddSelect);
+    batchAddSelect.addEventListener("change", () => {
+      const raw = batchAddSelect.value;
+      batchAddSelect.value = "";
+      if (!raw) return;
+      let repeat = normalizeBatchRepeat(batchRepeat);
+      if (raw === "custom") {
+        const input = window.prompt(t("batchAddPrompt", repeat), String(repeat));
+        if (input === null) return;
+        repeat = normalizeBatchRepeat(input);
+      } else {
+        repeat = normalizeBatchRepeat(raw);
+      }
+      addItemsToBatch(batchQueueItems(), repeat);
+    });
+  }
   // 批跑次数：− / + 与输入框（1–99）
   const repeatInput = overlay.querySelector(".tm-repeat-input");
   const clampRepeat = (value) => {
@@ -699,6 +742,7 @@ function ensureDialog() {
     batchRepeat = clampRepeat(value);
     repeatInput.value = String(batchRepeat);
     updateBatchButton();
+    if (batchAddSelect && !batchAddSelect.hidden) refreshBatchAddOptions(batchAddSelect);
   };
   overlay.querySelector(".tm-repeat-dec").addEventListener("click", () => setRepeat(batchRepeat - 1));
   overlay.querySelector(".tm-repeat-inc").addEventListener("click", () => setRepeat(batchRepeat + 1));
@@ -1743,6 +1787,10 @@ function updateGridStatus() {
     batch.textContent = batchStatusText;
     status.appendChild(batch);
     if (batchRun) {
+      const info = document.createElement("span");
+      info.className = "tm-batch-status";
+      info.textContent = t("batchQueueInfo", batchRun.queue.length, batchRun.total);
+      status.appendChild(info);
       const stop = document.createElement("button");
       stop.className = "tm-btn tm-batch-stop";
       stop.textContent = "停止";
@@ -2208,13 +2256,62 @@ function setBatchStatus(text) {
   updateGridStatus();
 }
 
+function normalizeBatchRepeat(value) {
+  const parsed = Math.round(Number(value));
+  return Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
+}
+
+function batchQueueTotal(queue) {
+  return (queue || []).reduce((sum, entry) => sum + normalizeBatchRepeat(entry.repeat), 0);
+}
+
+// 追加到正在跑的队列尾部（同一张允许重复加入）；返回追加的张数
+function appendToBatchRun(items, repeat) {
+  if (!batchRun || !Array.isArray(items) || !items.length) return 0;
+  const reps = normalizeBatchRepeat(repeat);
+  for (const item of items) {
+    batchRun.queue.push({ item, repeat: reps });
+    batchRun.total += reps;
+  }
+  return items.length;
+}
+
+function refreshBatchAddOptions(select) {
+  if (!select) return;
+  select.innerHTML = "";
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = t("batchAddSelectLabel");
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  select.appendChild(placeholder);
+  const current = normalizeBatchRepeat(batchRepeat);
+  const counts = [current, 1, 2, 3, 5].filter((n, i, arr) => arr.indexOf(n) === i);
+  for (const n of counts) {
+    const opt = document.createElement("option");
+    opt.value = String(n);
+    opt.textContent = t("batchAddOption", n);
+    select.appendChild(opt);
+  }
+  const custom = document.createElement("option");
+  custom.value = "custom";
+  custom.textContent = t("batchAddCustom");
+  select.appendChild(custom);
+  select.value = "";
+}
+
 function updateBatchButton() {
   const btn = dialog?.querySelector(".tm-batch");
   if (!btn) return;
   const running = !!batchRun;
-  for (const sel of [".tm-repeat-dec", ".tm-repeat-inc", ".tm-repeat-input"]) {
-    const control = dialog?.querySelector(sel);
-    if (control) control.disabled = running;
+  // 运行中次数框仍可用：只作用于「追加的那一批」，不改变正在跑的
+  const repeatInput = dialog?.querySelector(".tm-repeat-input");
+  if (repeatInput) repeatInput.title = running ? t("repeatTipRunning") : t("repeatTip");
+  const addSelect = dialog?.querySelector(".tm-batch-add");
+  if (addSelect) {
+    const wasHidden = addSelect.hidden;
+    addSelect.hidden = !running;
+    if (running && wasHidden) refreshBatchAddOptions(addSelect);
   }
   if (running) {
     btn.classList.add("active");
@@ -2224,9 +2321,24 @@ function updateBatchButton() {
   }
   btn.classList.remove("active");
   const count = batchQueueItems().length;
-  const repeat = Math.max(1, Math.min(99, Number(batchRepeat) || 1));
+  const repeat = normalizeBatchRepeat(batchRepeat);
   btn.textContent = !count ? t("batch") : repeat > 1 ? t("batchWithCountRepeat", count, repeat) : t("batchWithCount", count);
   btn.title = t("batchTip");
+}
+
+function addItemsToBatch(items, repeat) {
+  if (!Array.isArray(items) || !items.length) {
+    alert(t("batchAddEmpty"));
+    return;
+  }
+  if (!batchRun) {
+    // 没在跑：直接按这批次数起一轮
+    void launchBatchRun(items, repeat);
+    return;
+  }
+  const added = appendToBatchRun(items, repeat);
+  updateBatchButton();
+  setBatchStatus(t("batchAppended", added, batchRun.queue.length, batchRun.total));
 }
 
 async function startBatchRun() {
@@ -2245,34 +2357,45 @@ async function startBatchRun() {
     if (!confirm(t("batchConfirmAll", all.length))) return;
     items = all;
   }
-  const repeat = Math.max(1, Math.min(99, Number(batchRepeat) || 1));
-  const total = items.length * repeat;
-  batchRun = { items, index: 0, done: 0, total, repeat, stop: false };
+  void launchBatchRun(items, batchRepeat);
+}
+
+// 队列可增长：跑的过程中 appendToBatchRun() 往尾部追加，total 随之变大，
+// 进度分母与「停止 (done/total)」标签都读实时值。每项自带走几次。
+async function launchBatchRun(items, repeat) {
+  if (batchRun || !Array.isArray(items) || !items.length) return;
+  const reps = normalizeBatchRepeat(repeat);
+  const queue = items.map((item) => ({ item, repeat: reps }));
+  batchRun = { queue, cursor: 0, done: 0, total: batchQueueTotal(queue), stop: false };
   updateBatchButton();
   let failure = null;
   try {
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      for (let r = 0; r < repeat; r++) {
+    for (;;) {
+      if (batchRun.stop) break;
+      if (batchRun.cursor >= batchRun.queue.length) break;
+      const entry = batchRun.queue[batchRun.cursor];
+      const item = entry.item;
+      const itemRepeat = normalizeBatchRepeat(entry.repeat);
+      for (let r = 0; r < itemRepeat; r++) {
         if (batchRun.stop) break;
-        batchRun.index = i;
-        const detail = repeat > 1 ? t("batchRepeatDetail", r + 1, repeat) : "";
+        const detail = itemRepeat > 1 ? t("batchRepeatDetail", r + 1, itemRepeat) : "";
         const position = batchRun.done + 1;
-        setBatchStatus(t("batchFill", position, total, item.name, detail));
+        setBatchStatus(t("batchFill", position, batchRun.total, item.name, detail));
         if (r === 0) {
           // 同一张图重复跑时不必重复写节点值
           await setNodeMedia(currentNode, item, true);
           await sleep(BATCH_SUBMIT_GRACE_MS);
         }
         if (batchRun.stop) break;
-        setBatchStatus(t("batchSubmitted", position, total, detail));
+        setBatchStatus(t("batchSubmitted", position, batchRun.total, detail));
         const promptId = await queueCurrentWorkflow();
         await waitForPromptResult(promptId);
         batchRun.done += 1;
         updateBatchButton();
-        if (batchRun.done < total) await sleep(BATCH_GAP_MS);
+        if (batchRun.done < batchRun.total) await sleep(BATCH_GAP_MS);
       }
       if (batchRun.stop) break;
+      batchRun.cursor += 1;
     }
   } catch (err) {
     failure = err;
@@ -2280,13 +2403,14 @@ async function startBatchRun() {
   } finally {
     const stopped = !!(batchRun && batchRun.stop);
     const doneCount = batchRun ? batchRun.done : 0;
+    const finalTotal = batchRun ? batchRun.total : 0;
     batchRun = null;
     updateBatchButton();
     setBatchStatus(failure
-      ? t("batchFailed", doneCount, total)
+      ? t("batchFailed", doneCount, finalTotal)
       : stopped
-        ? t("batchStopped", doneCount, total)
-        : t("batchDone", total));
+        ? t("batchStopped", doneCount, finalTotal)
+        : t("batchDone", finalTotal));
     setTimeout(() => {
       if (!batchRun) {
         batchStatusText = "";
@@ -2295,6 +2419,7 @@ async function startBatchRun() {
     }, 8000);
   }
 }
+
 
 // ---- 卡片右键菜单 ----
 function closeContextMenu() {
@@ -2340,7 +2465,15 @@ function openContextMenu(event, item) {
     menu.appendChild(line);
   };
 
-  if (canSelectItem(item)) addItem(t("menuPick"), () => setNodeMedia(currentNode, item));
+  if (canSelectItem(item)) {
+    addItem(t("menuPick"), () => setNodeMedia(currentNode, item));
+    addItem(t("menuBatchAdd", normalizeBatchRepeat(batchRepeat)), () => addItemsToBatch([item], batchRepeat));
+    addItem(t("menuBatchAddCustom"), async () => {
+      const input = window.prompt(t("batchAddPrompt", batchRepeat), String(batchRepeat));
+      if (input === null) return;
+      await addItemsToBatch([item], normalizeBatchRepeat(input));
+    });
+  }
   addItem(t("menuPreview"), () => openZoom(item));
   addSeparator();
   addItem(t("menuCopyName"), async () => { if (!(await copyTextToClipboard(item.name))) window.prompt("Copy file name:", item.name); });
