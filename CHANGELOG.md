@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.6
+
+### Changed
+
+- the media-root dropdown is now **two buttons side by side** in the sidebar header — 输入 / 输出 (or `input` / `output` in English) — with the active root highlighted; clicking the already-active one does nothing. Only the roots the backend actually reports are rendered, so a single-root setup shows a single button
+- switching roots keeps the old semantics: the current folder resets to the root, file and folder selections are cleared, the choice is remembered per node
+- version 1.0.6
+
 ## 1.0.5
 
 ### Changed

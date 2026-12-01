@@ -118,6 +118,8 @@ const I18N = {
     refresh: "刷新",
     close: "关闭",
     mediaRoot: "媒体根目录",
+    rootLabel_input: "输入",
+    rootLabel_output: "输出",
     zoomPrev: "上一张",
     zoomNext: "下一张",
     search: "搜索文件或文件夹",
@@ -227,6 +229,8 @@ const I18N = {
     refresh: "Refresh",
     close: "Close",
     mediaRoot: "Media root",
+    rootLabel_input: "input",
+    rootLabel_output: "output",
     zoomPrev: "Previous",
     zoomNext: "Next",
     search: "Search file or folder",
@@ -575,7 +579,8 @@ function ensureStyles() {
     .tm-sidebar-footer .tm-btn{flex:1 1 30%;padding:5px 4px;font-size:11px;line-height:1.2;text-align:center;white-space:normal}
     .tm-btn:disabled{opacity:.45;cursor:not-allowed}
     .tm-btn:disabled:hover{filter:none}
-    .tm-root-select{width:100%;box-sizing:border-box;margin:0;padding:8px 10px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tm-root-switch{display:flex;gap:6px}
+    .tm-root-switch .tm-btn{flex:1 1 0;padding:7px 6px;font-size:12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .tm-folder{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;cursor:pointer}
     .tm-folder:hover,.tm-folder.active{background:rgba(255,255,255,.08)}
     .tm-grid{padding:14px;overflow:auto;display:grid;gap:12px;grid-template-columns:repeat(var(--tm-cols, 4), minmax(0,1fr))}
@@ -642,7 +647,7 @@ function ensureDialog() {
     <div class="tm-dialog" role="dialog" aria-modal="true">
       <div class="tm-sidebar">
         <div class="tm-sidebar-top">
-          <select class="tm-btn tm-root-select" title="${t("mediaRoot")}"></select>
+          <div class="tm-root-switch" role="group" title="${t("mediaRoot")}"></div>
           <input class="tm-search" type="search" placeholder="${t("search")}" />
         </div>
         <div class="tm-folder-list"></div>
@@ -759,18 +764,9 @@ function ensureDialog() {
     if (btn) btn.dataset.tip = btn.title;
   }
   enableDragDrop(overlay);
-  overlay.querySelector(".tm-root-select").addEventListener("change", (event) => {
-    currentRoot = event.target.value || "input";
-    currentFolder = ".";
-    // 文件夹/文件选择都是"根内相对路径"，换根必须清空，否则会指向错的目录
-    folderSelection.clear();
-    folderAnchor = null;
-    selectedSet.clear();
-    rememberRoot(currentNode, currentRoot);
-    rememberFolder(currentNode, currentFolder);
-    updateRootActions();
-    renderFolders();
-    renderGrid();
+  overlay.querySelector(".tm-root-switch").addEventListener("click", (event) => {
+    const btn = event.target.closest?.(".tm-root-btn");
+    if (btn) switchRoot(btn.dataset.root);
   });
   overlay.querySelector(".tm-search").addEventListener("input", (event) => {
     currentSearch = event.target.value?.toLowerCase?.() || "";
@@ -1246,6 +1242,48 @@ function updateFolderDeleteButton() {
   btn.title = isRoot || isVirtual
     ? t("folderDeleteDisabledTip")
     : `${t("deleteFolderTip")} (${rootId})`;
+}
+
+// ---- 媒体根：两个按钮（输入 / 输出），替代原来的下拉框 ----
+function rootButtonLabel(root) {
+  if (!uiLocale) uiLocale = detectLocale();
+  const key = `rootLabel_${root.id}`;
+  const table = I18N[uiLocale] || I18N.en;
+  const entry = table[key] ?? I18N.en[key];
+  return entry != null ? entry : root.label;
+}
+
+function renderRootButtons() {
+  const wrap = dialog?.querySelector(".tm-root-switch");
+  if (!wrap) return;
+  const roots = currentData?.roots || [{ id: "input", label: "input" }];
+  wrap.innerHTML = "";
+  for (const root of roots) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tm-btn tm-root-btn" + (root.id === currentRoot ? " active" : "");
+    btn.dataset.root = root.id;
+    btn.textContent = rootButtonLabel(root);
+    btn.title = root.label;
+    wrap.appendChild(btn);
+  }
+}
+
+// 切根：与旧下拉框 change 完全同语义（清空选择、记住根、重渲染）
+function switchRoot(rootId) {
+  if (!rootId || rootId === currentRoot) return;
+  currentRoot = rootId;
+  currentFolder = ".";
+  // 文件夹/文件选择都是"根内相对路径"，换根必须清空，否则会指向错的目录
+  folderSelection.clear();
+  folderAnchor = null;
+  selectedSet.clear();
+  rememberRoot(currentNode, currentRoot);
+  rememberFolder(currentNode, currentFolder);
+  updateRootActions();
+  renderFolders();
+  renderGrid();
+  renderRootButtons();
 }
 
 function updateRootActions() {
@@ -2638,15 +2676,7 @@ async function openDialog(node, refresh = false) {
     }
   }
 
-  const rootSelect = dialog.querySelector(".tm-root-select");
   const roots = currentData?.roots || [{ id: "input", label: "input" }];
-  rootSelect.innerHTML = "";
-  for (const r of roots) {
-    const opt = document.createElement("option");
-    opt.value = r.id;
-    opt.textContent = r.label;
-    rootSelect.appendChild(opt);
-  }
   const widgetValue = widgetForNode(node)?.value || "";
   const widgetValueRoot = annotationOf(widgetValue) || splitRelpath(widgetValue).root;
   // 首次默认 input；之后每次进入面板都回到上一次浏览的根目录
@@ -2655,7 +2685,7 @@ async function openDialog(node, refresh = false) {
   currentRoot = roots.some((r) => r.id === preferredRoot)
     ? preferredRoot
     : (roots.some((r) => r.id === widgetValueRoot) ? widgetValueRoot : roots[0].id);
-  rootSelect.value = currentRoot;
+  renderRootButtons();
   rememberRoot(node, currentRoot);
 
   // Important: keep the last browsed folder when reopening the browser.
