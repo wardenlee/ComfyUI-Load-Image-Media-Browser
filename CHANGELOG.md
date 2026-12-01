@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.5
+
+### Changed
+
+- **panel size**: `88vw × 94vh`, bottom-aligned and sitting flush against the viewport edge (was `min(1180px, 94vw) × min(82vh, 900px)`, centred) — the browsing area and the single-image preview both get roughly 60% more space on a 1920×1080 screen
+- bottom corners squared off (`16px 16px 0 0`) so the flush-bottom panel does not show a shadow gap
+- default **Grid columns** 4 → 6 (setting range widened to 2–10), so one row holds more thumbnails instead of stretching 4 of them across a wider panel
+- the single-image preview loses 28px of gutter per side (`84px → 56px`), so the image fills more of the panel
+- version 1.0.5
+
 ## 1.0.4
 
 ### Added

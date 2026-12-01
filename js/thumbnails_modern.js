@@ -560,8 +560,8 @@ function ensureStyles() {
   styleInjected = true;
   const style = document.createElement("style");
   style.textContent = `
-    .tm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;font-family:inherit}
-    .tm-dialog{width:min(1180px,94vw);height:min(82vh,900px);background:var(--comfy-menu-bg, #1f1f1f);color:var(--input-text, #f2f2f2);border:1px solid var(--border-color, #444);border-radius:16px;display:flex;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.45);position:relative}
+    .tm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:flex-end;justify-content:center;font-family:inherit}
+    .tm-dialog{width:88vw;height:94vh;background:var(--comfy-menu-bg, #1f1f1f);color:var(--input-text, #f2f2f2);border:1px solid var(--border-color, #444);border-radius:16px 16px 0 0;display:flex;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.45);position:relative}
     .tm-dialog.tm-dragover{border-color:#4a9eff;box-shadow:0 0 0 2px rgba(74,158,255,.55),0 24px 80px rgba(0,0,0,.45)}
     .tm-sidebar{width:280px;border-right:1px solid var(--border-color, #444);display:flex;flex-direction:column;background:rgba(255,255,255,.02)}
     .tm-main{flex:1;display:flex;flex-direction:column;min-width:0}
@@ -617,7 +617,7 @@ function ensureStyles() {
     .tm-toggle.inactive{opacity:.65}
     .tm-spacer{flex:1}
     /* large preview: fills the whole dialog, nav arrows sit in the gutters next to the panel edges */
-    .tm-zoom{position:absolute;inset:0;z-index:6;background:rgba(8,8,8,.96);display:none;align-items:center;justify-content:center;padding:16px 84px}
+    .tm-zoom{position:absolute;inset:0;z-index:6;background:rgba(8,8,8,.96);display:none;align-items:center;justify-content:center;padding:12px 56px}
     .tm-zoom.open{display:flex}
     .tm-zoom-media{width:100%;height:100%;display:flex;align-items:center;justify-content:center;min-width:0}
     .tm-zoom-media img,.tm-zoom-media video{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#000}
@@ -819,7 +819,7 @@ function onDialogKeydown(event) {
   const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
   if (typing) return;
 
-  const columns = Math.max(1, Number(getSettingValue(SETTINGS.columns, 4)) || 4);
+  const columns = Math.max(1, Number(getSettingValue(SETTINGS.columns, 6)) || 6);
   if (event.ctrlKey && (event.key === "a" || event.key === "A")) { event.preventDefault?.(); selectAllVisible(); return; }
   if (event.key === "Enter") {
     event.preventDefault?.();
@@ -1904,7 +1904,7 @@ function renderGrid() {
   const showThumbs = getSettingValue(SETTINGS.thumbs, true);
   const showNames = getSettingValue(SETTINGS.names, true);
   const thumbSize = getSettingValue(SETTINGS.size, 120);
-  const columns = getSettingValue(SETTINGS.columns, 4);
+  const columns = getSettingValue(SETTINGS.columns, 6);
   const canDelete = getSettingValue(SETTINGS.deleteEnabled, true);
   const fitMode = getSettingValue(SETTINGS.fit, "contain");
   const previewHeight = getSettingValue(SETTINGS.previewHeight, 160);
@@ -2776,7 +2776,7 @@ app.registerExtension({
     { id: SETTINGS.names, name: "Show file names", type: "boolean", defaultValue: true },
     { id: SETTINGS.size, name: "Thumbnail size", type: "slider", defaultValue: 120, attrs: { min: 72, max: 320, step: 8 } },
     { id: SETTINGS.previewHeight, name: "Preview height", type: "slider", defaultValue: 160, attrs: { min: 96, max: 360, step: 8 } },
-    { id: SETTINGS.columns, name: "Grid columns", type: "slider", defaultValue: 4, attrs: { min: 2, max: 8, step: 1 } },
+    { id: SETTINGS.columns, name: "Grid columns", type: "slider", defaultValue: 6, attrs: { min: 2, max: 10, step: 1 } },
     { id: SETTINGS.fit, name: "Preview fit", type: "combo", options: ["contain", "cover"], defaultValue: "contain" },
     { id: SETTINGS.autoResizeNode, name: "Auto resize node to media", type: "boolean", defaultValue: false },
     { id: SETTINGS.autoRefreshFolder, name: "Auto refresh folder", type: "boolean", defaultValue: true },
