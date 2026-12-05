@@ -137,6 +137,13 @@ const I18N = {
     downloadVirtualFolder: "「最近上传 / 最近使用」是聚合视图，不能整目录下载；请先切到真实文件夹，或勾选要下载的图片。",
     copyPath: "复制路径",
     copyPathTip: "复制所选文件夹的绝对路径",
+    copyMoreTip: "更多复制选项：当前文件夹 / 全部文件夹路径",
+    copyCurrentFolder: "复制当前文件夹路径",
+    copyAllFolders: (root) => `复制「${root}」下全部文件夹路径`,
+    copyAllEmpty: "没有可复制的文件夹。",
+    copyAllDone: (n) => `已复制 ${n} 条路径`,
+    copyAllPrompt: (n) => `已生成 ${n} 条路径，请手动复制：`,
+    copyAllTruncated: (n) => `文件夹过多，只复制了前 ${n} 条。`,
     deleteFolder: "删除文件夹",
     deleteFolderTip: "删除所选文件夹及其全部内容",
     deleteFolderWithCount: (n) => `删除文件夹 (${n})`,
@@ -248,6 +255,13 @@ const I18N = {
     downloadVirtualFolder: "「Recently uploaded / Recently used」 are aggregated views — switch to a real folder, or check the images you want.",
     copyPath: "Copy path",
     copyPathTip: "Copy the absolute path of the selected folder",
+    copyMoreTip: "More copy options: current folder / every folder path",
+    copyCurrentFolder: "Copy current folder path",
+    copyAllFolders: (root) => `Copy every folder path under ${root}`,
+    copyAllEmpty: "There is no folder to copy.",
+    copyAllDone: (n) => `Copied ${n} path(s)`,
+    copyAllPrompt: (n) => `${n} path(s) generated — copy them manually:`,
+    copyAllTruncated: (n) => `Too many folders: only the first ${n} were copied.`,
     deleteFolder: "Delete folder",
     deleteFolderTip: "Delete the selected folder and everything inside it",
     deleteFolderWithCount: (n) => `Delete folder (${n})`,
@@ -577,6 +591,11 @@ function ensureStyles() {
     .tm-folder-list{overflow:auto;padding:8px;flex:1;min-height:0}
     .tm-sidebar-footer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border-color, #444)}
     .tm-sidebar-footer .tm-btn{flex:1 1 30%;padding:5px 4px;font-size:11px;line-height:1.2;text-align:center;white-space:normal}
+    .tm-copy-split{display:flex;flex:1 1 30%;min-width:0}
+    .tm-copy-split .tm-btn{flex:1 1 auto;min-width:0}
+    .tm-copy-split .tm-copy-path{border-radius:10px 0 0 10px}
+    .tm-copy-split .tm-copy-more{flex:0 0 22px;padding:5px 0;border-radius:0 10px 10px 0;border-left:0}
+    .tm-menu-up{box-shadow:0 -12px 40px rgba(0,0,0,.5)}
     .tm-btn:disabled{opacity:.45;cursor:not-allowed}
     .tm-btn:disabled:hover{filter:none}
     .tm-root-switch{display:flex;gap:6px}
@@ -653,7 +672,10 @@ function ensureDialog() {
         <div class="tm-folder-list"></div>
         <div class="tm-sidebar-footer">
           <button class="tm-btn tm-upload-folder" title="${t("uploadFolderTip")}">${t("uploadFolder")}</button>
-          <button class="tm-btn tm-copy-path" title="${t("copyPathTip")}">${t("copyPath")}</button>
+          <span class="tm-copy-split">
+            <button class="tm-btn tm-copy-path" title="${t("copyPathTip")}">${t("copyPath")}</button>
+            <button class="tm-btn tm-copy-more" type="button" title="${t("copyMoreTip")}" aria-haspopup="menu">▾</button>
+          </span>
           <button class="tm-btn tm-danger tm-folder-delete" title="${t("deleteFolderTip")}">${t("deleteFolder")}</button>
         </div>
       </div>
@@ -713,6 +735,10 @@ function ensureDialog() {
   overlay.querySelector(".tm-delete").addEventListener("click", deleteSelected);
   overlay.querySelector(".tm-folder-delete").addEventListener("click", deleteCurrentFolder);
   overlay.querySelector(".tm-copy-path").addEventListener("click", copyCurrentFolderPath);
+  overlay.querySelector(".tm-copy-more").addEventListener("click", (event) => {
+    event.stopPropagation();
+    openCopyMenu(event.currentTarget);
+  });
   overlay.querySelector(".tm-zoom-nav.prev").addEventListener("click", () => stepZoom(-1));
   overlay.querySelector(".tm-zoom-nav.next").addEventListener("click", () => stepZoom(1));
   overlay.querySelector(".tm-zoom-close").addEventListener("click", closeZoom);
@@ -2574,6 +2600,73 @@ function flashButtonLabel(btn, text, fallback) {
   setTimeout(() => {
     btn.textContent = btn.dataset.label || fallback;
   }, 1400);
+}
+
+// ---- Copy every folder path under the current root (upward menu) ----
+function currentRootLabel() {
+  const roots = currentData?.roots || [{ id: "input", label: "input" }];
+  const found = roots.find((root) => root.id === currentRoot) || roots[0];
+  return rootButtonLabel(found || { id: "input", label: "input" });
+}
+
+async function copyAllFolderPaths() {
+  const btn = dialog?.querySelector(".tm-copy-path");
+  const rootId = (currentRoot || "input").toLowerCase();
+  try {
+    const response = await api.fetchApi(
+      `/thumbnails-modern/folder_paths?root=${encodeURIComponent(rootId)}`
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    const paths = Array.isArray(data.paths) ? data.paths : [];
+    if (!paths.length) {
+      alert(t("copyAllEmpty"));
+      return;
+    }
+    const text = paths.join("\n");
+    if (await copyTextToClipboard(text)) {
+      flashButtonLabel(btn, t("copyAllDone", paths.length), t("copyPath"));
+      if (data.truncated) alert(t("copyAllTruncated", paths.length));
+    } else {
+      window.prompt(t("copyAllPrompt", paths.length), text);
+    }
+  } catch (err) {
+    alert(t("actionFailed", t("copyAllFolders", currentRootLabel()), err.message || err));
+  }
+}
+
+// 侧栏底部贴着窗口底边：菜单向上展开
+function openCopyMenu(anchor) {
+  if (!anchor) return;
+  closeContextMenu();
+  const menu = document.createElement("div");
+  menu.className = "tm-menu tm-menu-up";
+  const addItem = (label, handler) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tm-menu-item";
+    btn.textContent = label;
+    btn.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      closeContextMenu();
+      try {
+        await handler();
+      } catch (err) {
+        alert(t("actionFailed", label, err.message || err));
+      }
+    });
+    menu.appendChild(btn);
+  };
+  addItem(t("copyCurrentFolder"), () => copyCurrentFolderPath());
+  addItem(t("copyAllFolders", currentRootLabel()), () => copyAllFolderPaths());
+  document.body.appendChild(menu);
+  const rect = anchor.getBoundingClientRect();
+  const box = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - box.width - 8));
+  const top = Math.max(8, rect.top - box.height - 6);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  contextMenu = menu;
 }
 
 async function copyCurrentFolderPath() {

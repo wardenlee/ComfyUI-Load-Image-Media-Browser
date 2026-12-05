@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.8
+
+### Added
+
+- **Copy every folder path**: the sidebar-footer *Copy path* button is now a split button — the left half still copies the folder you are browsing, the small `▾` opens an **upward** menu with *Copy current folder path* and *Copy every folder path under 输入 / output*. The latter returns every subfolder of the current root — all levels, absolute paths, one per line, sorted — so the whole list can be pasted into a text box in one go
+- new read-only route `GET /thumbnails-modern/folder_paths?root=`: walks the tree live instead of reusing the listing cache (so folders created after the last scan are included), does not follow symlinks, caps at 20000 entries and reports `truncated` to the UI
+- version 1.0.8
+
 ## 1.0.7
 
 ### Changed

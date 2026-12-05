@@ -20,7 +20,7 @@ import folder_paths
 from server import PromptServer
 import nodes
 
-VERSION = "1.0.7"
+VERSION = "1.0.8"
 ALLOWED_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".jxl", ".apng", ".ico"
 }
@@ -727,6 +727,45 @@ async def thumbnails_modern_folder_path(request):
     if not target.exists() or not target.is_dir():
         return web.json_response({"ok": False, "error": "Folder not found"}, status=404)
     return web.json_response({"ok": True, "path": str(target)})
+
+
+FOLDER_PATHS_MAX = 20000
+
+
+@PromptServer.instance.routes.get("/thumbnails-modern/folder_paths")
+async def thumbnails_modern_folder_paths(request):
+    """Absolute path of every folder under one media root (for "copy all paths").
+
+    Walks the tree live instead of reusing the listing cache: the button is a
+    low-frequency action and a stale cache would silently omit folders created
+    after the last scan. Symlinks are not followed (os.walk default), so a link
+    loop cannot hang the request.
+    """
+    root_id = (request.rel_url.query.get("root", "input") or "input").lower()
+    try:
+        base = _root_dir(root_id)
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    if not base.is_dir():
+        return web.json_response({"ok": False, "error": "Media root not found"}, status=404)
+    paths = []
+    truncated = False
+    try:
+        for dirpath, dirnames, _filenames in os.walk(base):
+            dirnames.sort()
+            for name in dirnames:
+                if len(paths) >= FOLDER_PATHS_MAX:
+                    truncated = True
+                    break
+                paths.append(os.path.join(dirpath, name))
+            if truncated:
+                break
+    except Exception as exc:  # noqa: BLE001 - report instead of 500ing the UI
+        return web.json_response({"ok": False, "error": str(exc)}, status=500)
+    paths.sort()
+    return web.json_response(
+        {"ok": True, "root": str(base), "paths": paths, "truncated": truncated}
+    )
 
 
 WRITABLE_ROOTS = ("input",)
