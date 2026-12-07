@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.9
+
+### Changed
+
+- card meta line: the folder path is replaced by the **upload / generation time** — `YYYY-MM-DD HH:mm` from the file's `st_mtime_ns` — still followed by the size; a missing timestamp renders as `—`
+- the sort dropdown now reads **时间 ↓ / 时间 ↑** (`Time ↓` / `Time ↑`) instead of 日期 / Date. The ordering was always by `mtime`, only the wording was wrong
+- card meta spans ellipsize instead of overflowing on narrow columns
+- version 1.0.9
+
 ## 1.0.8
 
 ### Added

@@ -20,7 +20,7 @@ import folder_paths
 from server import PromptServer
 import nodes
 
-VERSION = "1.0.8"
+VERSION = "1.0.9"
 ALLOWED_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".jxl", ".apng", ".ico"
 }

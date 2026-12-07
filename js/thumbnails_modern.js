@@ -77,8 +77,8 @@ const I18N = {
   zh: {
     images: "图片",
     videos: "视频",
-    sortDateDesc: "日期 ↓",
-    sortDateAsc: "日期 ↑",
+    sortDateDesc: "时间 ↓",
+    sortDateAsc: "时间 ↑",
     sortNameAsc: "名称 A–Z",
     sortNameDesc: "名称 Z–A",
     batch: "▶ 批跑",
@@ -195,8 +195,8 @@ const I18N = {
   en: {
     images: "Images",
     videos: "Videos",
-    sortDateDesc: "Date ↓",
-    sortDateAsc: "Date ↑",
+    sortDateDesc: "Time ↓",
+    sortDateAsc: "Time ↑",
     sortNameAsc: "Name A–Z",
     sortNameDesc: "Name Z–A",
     batch: "▶ Batch",
@@ -633,6 +633,7 @@ function ensureStyles() {
     .tm-badge{position:absolute;top:8px;right:8px;font-size:11px;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.14)}
     .tm-card.not-selectable{cursor:default;opacity:.95}
     .tm-meta{font-size:12px;opacity:.8;display:flex;justify-content:space-between;gap:8px}
+    .tm-meta span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .tm-name{font-size:12px;line-height:1.35;word-break:break-word}
     .tm-empty{padding:20px;opacity:.75}
     .tm-actions{display:flex;gap:8px;justify-content:flex-start}
@@ -1764,6 +1765,16 @@ function mediaUrl(relpath, rootHint) {
 }
 
 // ---- 缩略图（后端生成 + 磁盘缓存；失败自动回落原图） ----
+// 后端给的是 st_mtime_ns（纳秒）：上传/移动到 input、或工作流输出到 output 的时间
+function formatMtime(ns) {
+  const value = Number(ns || 0);
+  if (!value) return "";
+  const date = new Date(value / 1e6);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function thumbWidthFor(thumbSize) {
   const wanted = Math.max(64, Number(thumbSize || 120) * 2);
   for (const width of THUMB_WIDTHS) if (wanted <= width) return width;
@@ -2025,8 +2036,9 @@ function renderGrid() {
     }
     const nameHtml = showNames ? `<div class="tm-name">${escapedName}</div>` : "";
     const usableInNode = canSelectItem(item);
-    // 只有两行信息：文件名 + 「文件夹 · 大小」（日期、图片/视频类型、Selectable 均已取消）
-    card.innerHTML = `${mediaHtml}${nameHtml}<div class="tm-meta"><span>${item.folder}</span><span>${Math.round(item.size / 1024)} KB</span></div>`;
+    // 只有两行信息：文件名 + 「上传/生成时间 · 大小」（路径、类型、Selectable 均已取消）
+    const stamp = formatMtime(item.mtime_ns);
+    card.innerHTML = `${mediaHtml}${nameHtml}<div class="tm-meta"><span title="${stamp}">${stamp || "—"}</span><span>${Math.round(item.size / 1024)} KB</span></div>`;
     if (!usableInNode) card.classList.add("not-selectable");
 
     // 点击：多选模式切换勾选；Shift+点击 = 连选两点之间全部；普通模式 = 写入节点
